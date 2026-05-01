@@ -4,3 +4,5 @@ python-multipart
 pypdf
 httpx
 python-dotenv
+Pillow
+pytest
