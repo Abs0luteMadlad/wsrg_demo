@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 .env
 .DS_Store
+
+# Lead capture data (PII — never commit)
+backend/leads.xlsx
