@@ -320,7 +320,6 @@ async def intake(
 
 @app.post("/estimate/visual", response_model=EstimateResponse)
 async def visual_estimate(request: VisualEstimateRequest):
-    rates, taxonomy = load_grounding_data()
     api_key = os.getenv("OPENROUTER_API_KEY")
 
     if not api_key:
@@ -336,6 +335,8 @@ async def visual_estimate(request: VisualEstimateRequest):
             ],
             total_estimate=16385.0,
         )
+
+    rates, taxonomy = load_grounding_data()
 
     findings_text = (
         "\n".join([
