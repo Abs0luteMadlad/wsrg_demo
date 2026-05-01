@@ -318,6 +318,121 @@ async def intake(
         )
 
 
+@app.post("/estimate/visual", response_model=EstimateResponse)
+async def visual_estimate(request: VisualEstimateRequest):
+    rates, taxonomy = load_grounding_data()
+    api_key = os.getenv("OPENROUTER_API_KEY")
+
+    if not api_key:
+        logger.warning("No OPENROUTER_API_KEY found. Returning mock visual estimate.")
+        return EstimateResponse(
+            project_name=f"Visual Estimate — {request.building_type} (Demo Mode)",
+            scope_summary="AI-generated estimate based on visual site inspection findings.",
+            items=[
+                EstimateItem(item="Concrete Cancer Repair (Spall Repair)", quantity="25", unit="sqm", unit_price=365.0, total_price=9125.0, notes="Based on visual evidence — High severity"),
+                EstimateItem(item="Structural Crack Repair — Epoxy Injection", quantity="8", unit="lm", unit_price=120.0, total_price=960.0, notes="Medium severity"),
+                EstimateItem(item="Remedial Waterproofing", quantity="40", unit="sqm", unit_price=70.0, total_price=2800.0, notes="Membrane delamination"),
+                EstimateItem(item="Mobilisation & Site Setup", quantity="1", unit="lump sum", unit_price=3500.0, total_price=3500.0, notes=None),
+            ],
+            total_estimate=16385.0,
+        )
+
+    findings_text = (
+        "\n".join([
+            f"- {f.defect} | Taxonomy: {f.taxonomy_match} | Severity: {f.severity} "
+            f"| Location: {f.location} | Est. Qty: {f.estimated_qty or 'Unknown'} | Notes: {f.notes or 'N/A'}"
+            for f in request.findings
+        ])
+        if request.findings
+        else "No specific defects identified visually."
+    )
+
+    answers_text = (
+        "\n".join([
+            f"- {k}: {v if v else 'Not provided'}"
+            for k, v in request.questionnaire_answers.items()
+        ])
+        or "No answers provided."
+    )
+
+    system_prompt = (
+        "You are the AI estimating assistant for WS Remedial Group (WSRG), a Sydney-based remedial building contractor. "
+        "Produce a preliminary cost estimate from a visual site inspection report and questionnaire answers.\n\n"
+        "## WSRG Trade Categories & Indicative Rate Ranges\n"
+        f"{json.dumps(rates, indent=2)}\n\n"
+        "## WSRG Taxonomy of Services\n"
+        f"{json.dumps(taxonomy, indent=2)}\n\n"
+        "## Rules\n"
+        "1. Use the visual findings as the primary source of scope.\n"
+        "2. If a PDF scope summary is also provided, cross-reference it — the written scope takes precedence for quantities where explicit.\n"
+        "3. Use questionnaire answers to refine quantities and rates.\n"
+        "4. If an answer is 'Not provided', note increased uncertainty in that item's notes field.\n"
+        "5. If a quantity is not determinable, estimate it and mark notes as 'QTY ESTIMATED'.\n"
+        "6. Always include a Mobilisation & Site Setup line item.\n"
+        "7. total_estimate MUST equal the sum of all item total_price values.\n"
+        "8. unit_price and total_price must be numbers, not strings.\n"
+        "9. Return ONLY valid JSON. No markdown, no preamble."
+    )
+
+    pdf_section = (
+        f"\nSCOPE OF WORK DOCUMENT SUMMARY:\n{request.pdf_scope_summary}\n"
+        if request.pdf_scope_summary
+        else ""
+    )
+
+    user_prompt = (
+        f"Building Type: {request.building_type}\n"
+        f"Estimator Notes: {request.user_question}\n\n"
+        f"VISUAL FINDINGS FROM SITE INSPECTION:\n{findings_text}\n\n"
+        f"QUESTIONNAIRE ANSWERS:\n{answers_text}"
+        f"{pdf_section}\n\n"
+        "Return ONLY a JSON object matching this structure: "
+        '{"project_name": "", "scope_summary": "", "items": [{"item": "", "quantity": "", "unit": "", "unit_price": 0.0, "total_price": 0.0, "notes": ""}], "total_estimate": 0.0}'
+    )
+
+    try:
+        async with httpx.AsyncClient() as http_client:
+            response = await http_client.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "anthropic/claude-3-haiku",
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "response_format": {"type": "json_object"},
+                },
+                timeout=90.0,
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="Estimate generation timed out. Please try again.")
+
+    if response.status_code == 429:
+        raise HTTPException(status_code=502, detail="Service is busy. Please wait 30 seconds and try again.")
+    if response.status_code >= 500:
+        raise HTTPException(status_code=502, detail="AI service is temporarily unavailable.")
+    if response.status_code != 200:
+        logger.error(f"LLM API error: {response.status_code} - {response.text}")
+        raise HTTPException(status_code=502, detail="AI service is temporarily unavailable.")
+
+    raw_content = response.json()["choices"][0]["message"]["content"]
+    clean_content = clean_json_content(raw_content)
+
+    try:
+        estimate_data = json.loads(clean_content)
+        return EstimateResponse(**estimate_data)
+    except (json.JSONDecodeError, ValueError) as e:
+        logger.error(f"Failed to parse visual estimate JSON: {e}. Raw: {raw_content}")
+        raise HTTPException(
+            status_code=500,
+            detail="Estimate generation failed. Please go back and try again.",
+        )
+
+
 @app.get("/")
 async def root():
     return {"message": "WSRG AI Estimating Assistant API is running"}
