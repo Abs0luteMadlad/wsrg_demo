@@ -7,17 +7,27 @@ import io
 import httpx
 import json
 import logging
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 import base64
 from typing import Dict, List, Literal, Optional
 from PIL import Image
 from dotenv import load_dotenv
+from datetime import datetime, timezone
+import openpyxl
+from pathlib import Path
 
 # Load environment variables
 load_dotenv()
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler("analysis.log"),
+        logging.StreamHandler()
+    ]
+)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="WSRG AI Estimating Assistant API")
@@ -33,6 +43,9 @@ app.add_middleware(
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 
+LEADS_FILE = Path("leads.xlsx")
+LEADS_HEADERS = ["Timestamp", "Name", "Email", "Company", "Phone", "Role", "Consent"]
+
 class EstimateItem(BaseModel):
     item: str
     quantity: str
@@ -40,6 +53,11 @@ class EstimateItem(BaseModel):
     unit_price: float
     total_price: float
     notes: Optional[str] = None
+
+    @field_validator("quantity", mode="before")
+    @classmethod
+    def quantity_to_str(cls, v):
+        return str(v)
 
 class EstimateResponse(BaseModel):
     project_name: str
@@ -76,6 +94,14 @@ class VisualEstimateRequest(BaseModel):
     findings: List[VisualFinding]
     pdf_scope_summary: Optional[str] = None
     questionnaire_answers: Dict[str, str]
+
+class LeadRequest(BaseModel):
+    name: str
+    email: str
+    company: str
+    phone: Optional[str] = ""
+    role: str
+    consent: bool
 
 def clean_json_content(content: str) -> str:
     """Strips markdown code fences and extra text from LLM response."""
@@ -305,6 +331,7 @@ async def intake(
         raise HTTPException(status_code=502, detail="AI service is temporarily unavailable.")
 
     raw_content = response.json()["choices"][0]["message"]["content"]
+    logger.info(f"Raw LLM Response: {raw_content}")
     clean_content = clean_json_content(raw_content)
 
     try:
@@ -421,6 +448,7 @@ async def visual_estimate(request: VisualEstimateRequest):
         raise HTTPException(status_code=502, detail="AI service is temporarily unavailable.")
 
     raw_content = response.json()["choices"][0]["message"]["content"]
+    logger.info(f"Raw LLM Response: {raw_content}")
     clean_content = clean_json_content(raw_content)
 
     try:
@@ -432,6 +460,33 @@ async def visual_estimate(request: VisualEstimateRequest):
             status_code=500,
             detail="Estimate generation failed. Please go back and try again.",
         )
+
+
+@app.post("/leads", status_code=200)
+async def capture_lead(lead: LeadRequest):
+    if not lead.consent:
+        raise HTTPException(status_code=400, detail="Marketing consent is required.")
+
+    if not LEADS_FILE.exists():
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append(LEADS_HEADERS)
+        wb.save(LEADS_FILE)
+
+    wb = openpyxl.load_workbook(LEADS_FILE)
+    ws = wb.active
+    ws.append([
+        datetime.now(timezone.utc).isoformat(),
+        lead.name,
+        lead.email,
+        lead.company,
+        lead.phone or "",
+        lead.role,
+        str(lead.consent),
+    ])
+    wb.save(LEADS_FILE)
+    logger.info(f"Lead captured: {lead.email} — {lead.company}")
+    return {"status": "ok"}
 
 
 @app.get("/")
