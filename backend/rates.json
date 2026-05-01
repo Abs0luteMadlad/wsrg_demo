@@ -1,0 +1,128 @@
+[
+  {
+    "trade": "Concrete Spall Repair (Vertical/Horizontal Surface)",
+    "unit": "sqm",
+    "rate_min": 280,
+    "rate_max": 450,
+    "notes": "High-strength repair mortar, includes surface prep and curing"
+  },
+  {
+    "trade": "Concrete Spall Repair (Overhead/Soffit)",
+    "unit": "sqm",
+    "rate_min": 380,
+    "rate_max": 600,
+    "notes": "Overhead access; rate includes formwork, bonding agent, and repair mortar"
+  },
+  {
+    "trade": "Structural Crack Repair — Epoxy Injection",
+    "unit": "lm",
+    "rate_min": 90,
+    "rate_max": 150,
+    "notes": "Low-viscosity epoxy; for structural cracks requiring load transfer"
+  },
+  {
+    "trade": "Structural Crack Repair — Polyurethane Injection",
+    "unit": "lm",
+    "rate_min": 70,
+    "rate_max": 120,
+    "notes": "Flexible polyurethane; for active or water-bearing cracks"
+  },
+  {
+    "trade": "Waterproofing Membrane — Liquid Applied (Single Coat)",
+    "unit": "sqm",
+    "rate_min": 40,
+    "rate_max": 65,
+    "notes": "Polyurethane or acrylic; includes primer and single coat"
+  },
+  {
+    "trade": "Waterproofing Membrane — Liquid Applied (Double Coat)",
+    "unit": "sqm",
+    "rate_min": 55,
+    "rate_max": 85,
+    "notes": "Polyurethane or acrylic; includes primer and two coats"
+  },
+  {
+    "trade": "Waterproofing Membrane — Sheet (Torch-on/Bituminous)",
+    "unit": "sqm",
+    "rate_min": 65,
+    "rate_max": 100,
+    "notes": "Includes torch-on application, laps, and detailing"
+  },
+  {
+    "trade": "Joint Sealant Replacement (Control/Expansion Joints)",
+    "unit": "lm",
+    "rate_min": 35,
+    "rate_max": 65,
+    "notes": "Includes removal of existing sealant, backing rod, and new polyurethane sealant"
+  },
+  {
+    "trade": "Helical Tie Installation (Masonry Tie-Back)",
+    "unit": "each",
+    "rate_min": 85,
+    "rate_max": 130,
+    "notes": "316 stainless steel helical bars; includes drilling and grouting"
+  },
+  {
+    "trade": "Anti-Carbonation Protective Coating",
+    "unit": "sqm",
+    "rate_min": 25,
+    "rate_max": 45,
+    "notes": "Silane/siloxane or acrylic coating; includes surface prep and two coats"
+  },
+  {
+    "trade": "Chloride Extraction / Cathodic Protection (Sacrificial Anode)",
+    "unit": "each",
+    "rate_min": 180,
+    "rate_max": 280,
+    "notes": "Embedded zinc sacrificial anodes for reinforcement protection"
+  },
+  {
+    "trade": "Reinforcement Bar Cleaning & Treatment",
+    "unit": "lm",
+    "rate_min": 30,
+    "rate_max": 55,
+    "notes": "Wire brushing, inhibitor coat, and primer application"
+  },
+  {
+    "trade": "Scaffolding & Access (Façade/External)",
+    "unit": "sqm (face area)",
+    "rate_min": 30,
+    "rate_max": 55,
+    "notes": "Tube and coupler scaffold; rate per square metre of face area for duration of works"
+  },
+  {
+    "trade": "Elevated Work Platform (EWP) Hire",
+    "unit": "day",
+    "rate_min": 500,
+    "rate_max": 900,
+    "notes": "Includes operator; for localised access where scaffold not viable"
+  },
+  {
+    "trade": "Balcony Drainage Repair / Scupper Replacement",
+    "unit": "each",
+    "rate_min": 350,
+    "rate_max": 650,
+    "notes": "Includes removal, new PVC/stainless outlet, and waterproofing detailing"
+  },
+  {
+    "trade": "Concrete Surface Grinding & Preparation",
+    "unit": "sqm",
+    "rate_min": 15,
+    "rate_max": 35,
+    "notes": "Mechanical grinding/scarification to achieve CSP 3–5 profile"
+  },
+  {
+    "trade": "Penetration Seal / Pipe Flashing",
+    "unit": "each",
+    "rate_min": 150,
+    "rate_max": 350,
+    "notes": "Waterproof detailing around penetrations through slabs/walls"
+  },
+  {
+    "trade": "Mobilisation & Site Setup",
+    "unit": "lump sum",
+    "rate_min": 2500,
+    "rate_max": 8000,
+    "notes": "Site establishment, traffic management, safety gear, rubbish removal"
+  }
+]
