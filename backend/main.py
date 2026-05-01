@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 import os
@@ -8,7 +8,9 @@ import httpx
 import json
 import logging
 from pydantic import BaseModel
-from typing import List, Optional
+import base64
+from typing import Dict, List, Optional
+from PIL import Image
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -45,6 +47,36 @@ class EstimateResponse(BaseModel):
     items: List[EstimateItem]
     total_estimate: float
 
+
+class VisualFinding(BaseModel):
+    defect: str
+    taxonomy_match: str
+    severity: str  # "Low" | "Medium" | "High" | "Critical"
+    location: str
+    estimated_qty: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class QuestionnaireItem(BaseModel):
+    id: str
+    question: str
+    type: str  # "text" | "number" | "select"
+    options: Optional[List[str]] = None
+
+
+class IntakeResponse(BaseModel):
+    findings: List[VisualFinding]
+    pdf_scope_summary: Optional[str] = None
+    questionnaire: List[QuestionnaireItem]
+
+
+class VisualEstimateRequest(BaseModel):
+    building_type: str
+    user_question: str
+    findings: List[VisualFinding]
+    pdf_scope_summary: Optional[str] = None
+    questionnaire_answers: Dict[str, str]
+
 def clean_json_content(content: str) -> str:
     """Strips markdown code fences and extra text from LLM response."""
     content = content.strip()
@@ -67,6 +99,21 @@ def load_grounding_data():
     except Exception as e:
         logger.error(f"Error loading grounding data: {e}")
         return [], []
+
+def compress_image_to_base64(image_bytes: bytes) -> str:
+    img = Image.open(io.BytesIO(image_bytes))
+    if img.mode in ("RGBA", "P", "LA"):
+        img = img.convert("RGB")
+    max_dim = 1024
+    if max(img.width, img.height) > max_dim:
+        ratio = max_dim / max(img.width, img.height)
+        img = img.resize(
+            (int(img.width * ratio), int(img.height * ratio)),
+            Image.LANCZOS,
+        )
+    buffer = io.BytesIO()
+    img.save(buffer, format="JPEG", quality=85)
+    return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 @app.get("/")
 async def root():
