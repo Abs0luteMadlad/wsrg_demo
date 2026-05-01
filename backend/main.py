@@ -9,7 +9,7 @@ import json
 import logging
 from pydantic import BaseModel
 import base64
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 from PIL import Image
 from dotenv import load_dotenv
 
@@ -51,7 +51,7 @@ class EstimateResponse(BaseModel):
 class VisualFinding(BaseModel):
     defect: str
     taxonomy_match: str
-    severity: str  # "Low" | "Medium" | "High" | "Critical"
+    severity: Literal["Low", "Medium", "High", "Critical"]
     location: str
     estimated_qty: Optional[str] = None
     notes: Optional[str] = None
@@ -60,7 +60,7 @@ class VisualFinding(BaseModel):
 class QuestionnaireItem(BaseModel):
     id: str
     question: str
-    type: str  # "text" | "number" | "select"
+    type: Literal["text", "number", "select"]
     options: Optional[List[str]] = None
 
 
@@ -258,7 +258,7 @@ async def intake(
 
     user_text = (
         f"Building Type: {building_type}\n"
-        f"Estimator Notes: {user_question}"
+        f"Estimator Notes: {user_question}\n"
         f"{pdf_context}\n\n"
         "Analyse the site photos and return JSON matching this structure exactly:\n"
         '{"findings": [{"defect": "", "taxonomy_match": "", "severity": "", "location": "", "estimated_qty": null, "notes": null}], '
