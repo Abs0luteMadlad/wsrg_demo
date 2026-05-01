@@ -155,3 +155,220 @@ td {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
+
+/* ── Tabs ─────────────────────────────────────────────────────────────────── */
+.tab-bar {
+  display: flex;
+  border-bottom: 2px solid #e0e0e0;
+  margin-bottom: 24px;
+}
+
+.tab {
+  padding: 10px 28px;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #666;
+  margin-bottom: -2px;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.tab:hover {
+  color: #003087;
+}
+
+.tab-active {
+  color: #003087;
+  border-bottom-color: #003087;
+}
+
+/* ── Form fields ──────────────────────────────────────────────────────────── */
+.form-field {
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.form-field label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #333;
+  font-size: 0.95rem;
+}
+
+.form-field select,
+.form-field input[type="text"],
+.form-field input[type="number"],
+.form-field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.form-field textarea {
+  resize: vertical;
+}
+
+.form-field select:focus,
+.form-field input:focus,
+.form-field textarea:focus {
+  outline: none;
+  border-color: #003087;
+  box-shadow: 0 0 0 3px rgba(0, 48, 135, 0.1);
+}
+
+/* ── Alerts ───────────────────────────────────────────────────────────────── */
+.error-banner {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.error-banner button {
+  background: none;
+  border: none;
+  color: #b91c1c;
+  cursor: pointer;
+  font-size: 1.2rem;
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.warning-message {
+  color: #b45309;
+  font-size: 0.88em;
+  margin-top: 6px;
+}
+
+.info-notice {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin: 0;
+}
+
+.file-list {
+  font-size: 0.88em;
+  color: #555;
+  margin-top: 6px;
+}
+
+/* ── Questionnaire section ────────────────────────────────────────────────── */
+.questionnaire-section {
+  background: #fff;
+  border-radius: 10px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.questionnaire-section h3 {
+  color: #003087;
+  margin-top: 20px;
+  margin-bottom: 14px;
+}
+
+.findings-summary {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  text-align: left;
+}
+
+.findings-summary p {
+  margin: 0;
+}
+
+/* ── Finding cards ────────────────────────────────────────────────────────── */
+.findings-cards {
+  margin-bottom: 28px;
+}
+
+.findings-cards h3 {
+  color: #003087;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.finding-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  text-align: left;
+}
+
+.finding-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  gap: 12px;
+}
+
+.taxonomy-match {
+  font-size: 0.9em;
+  color: #4b5563;
+  margin: 4px 0;
+}
+
+.finding-meta {
+  font-size: 0.85em;
+  color: #6b7280;
+  margin: 4px 0 0;
+}
+
+/* ── Severity badges ──────────────────────────────────────────────────────── */
+.severity-badge {
+  font-size: 0.75em;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.badge-low      { background: #dcfce7; color: #15803d; }
+.badge-medium   { background: #fef9c3; color: #854d0e; }
+.badge-high     { background: #ffedd5; color: #c2410c; }
+.badge-critical { background: #fee2e2; color: #991b1b; }
+
+/* ── Back button ──────────────────────────────────────────────────────────── */
+.back-btn {
+  background: none;
+  border: 1px solid #d1d5db;
+  color: #6b7280;
+  padding: 8px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-top: 12px;
+  font-size: 0.9rem;
+  display: inline-block;
+}
+
+.back-btn:hover {
+  background: #f9fafb;
+  border-color: #9ca3af;
+}
