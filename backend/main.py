@@ -115,6 +115,209 @@ def compress_image_to_base64(image_bytes: bytes) -> str:
     img.save(buffer, format="JPEG", quality=85)
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
+def _demo_intake_response() -> IntakeResponse:
+    return IntakeResponse(
+        findings=[
+            VisualFinding(
+                defect="Concrete spalling with exposed reinforcement",
+                taxonomy_match="Concrete Cancer Repair (Spall Repair)",
+                severity="High",
+                location="Eastern facade, levels 2–4",
+                estimated_qty="~25 sqm",
+                notes="Active corrosion visible on exposed rebar",
+            ),
+            VisualFinding(
+                defect="Horizontal crack at construction joint",
+                taxonomy_match="Structural Crack Repair — Epoxy Injection",
+                severity="Medium",
+                location="Ground level car park wall",
+                estimated_qty="~8 lm",
+                notes="Non-active, historical movement",
+            ),
+            VisualFinding(
+                defect="Delaminating waterproofing membrane",
+                taxonomy_match="Remedial Waterproofing",
+                severity="Medium",
+                location="Roof deck, north section",
+                estimated_qty="~40 sqm",
+                notes="Bubbling and lifting observed",
+            ),
+        ],
+        pdf_scope_summary=None,
+        questionnaire=[
+            QuestionnaireItem(id="q_building_age", question="How old is the building (approximate years)?", type="number"),
+            QuestionnaireItem(id="q_storeys", question="How many storeys does the building have?", type="number"),
+            QuestionnaireItem(id="q_affected_area", question="What is the approximate total affected area (sqm)?", type="number"),
+            QuestionnaireItem(
+                id="q_access",
+                question="What type of access is available for repairs?",
+                type="select",
+                options=["EWP (Cherry Picker)", "Scaffold", "Rope Access", "Internal Access Only", "Unknown"],
+            ),
+            QuestionnaireItem(
+                id="q_prev_repairs",
+                question="Has previous repair work been attempted in these areas?",
+                type="select",
+                options=["Yes", "No", "Unknown"],
+            ),
+            QuestionnaireItem(
+                id="q_urgency",
+                question="Is any area posing an immediate safety risk requiring urgent attention?",
+                type="select",
+                options=["Yes — immediate hazard", "Yes — within 3 months", "No — planned maintenance"],
+            ),
+        ],
+    )
+
+
+@app.post("/intake", response_model=IntakeResponse)
+async def intake(
+    images: List[UploadFile] = File(...),
+    building_type: str = Form(...),
+    user_question: str = Form(...),
+    pdf: Optional[UploadFile] = File(None),
+):
+    ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+    if len(images) > 5:
+        raise HTTPException(status_code=400, detail="Maximum 5 images allowed.")
+
+    image_b64_list = []
+    for img_file in images:
+        if img_file.content_type not in ALLOWED_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{img_file.filename} has an unsupported type. Use JPG, PNG, or WEBP.",
+            )
+        img_bytes = await img_file.read()
+        if len(img_bytes) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail=f"{img_file.filename} exceeds the 10MB limit.",
+            )
+        try:
+            b64 = compress_image_to_base64(img_bytes)
+            image_b64_list.append(b64)
+        except Exception:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Could not process {img_file.filename}. Please re-export and try again.",
+            )
+
+    pdf_scope_summary = None
+    if pdf is not None:
+        pdf_bytes = await pdf.read()
+        if len(pdf_bytes) > MAX_FILE_SIZE:
+            raise HTTPException(status_code=413, detail="PDF file exceeds the 10MB limit.")
+        try:
+            pdf_reader = PdfReader(io.BytesIO(pdf_bytes))
+            pdf_text = "".join(page.extract_text() or "" for page in pdf_reader.pages)
+            if not pdf_text.strip():
+                raise HTTPException(
+                    status_code=400,
+                    detail="PDF appears to be scanned. Text extraction failed — upload images only or use an OCR'd PDF.",
+                )
+            pdf_scope_summary = pdf_text[:3000]
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(status_code=400, detail="Could not read the PDF file.")
+
+    api_key = os.getenv("OPENROUTER_API_KEY")
+    if not api_key:
+        logger.warning("No OPENROUTER_API_KEY found. Returning mock intake data.")
+        return _demo_intake_response()
+
+    _, taxonomy = load_grounding_data()
+
+    system_prompt = (
+        "You are a senior remedial building inspector for WS Remedial Group (WSRG), a Sydney-based remedial building contractor. "
+        "Analyze the provided site photos and identify all visible building defects. "
+        "Map each defect to WSRG's standard taxonomy of services. "
+        "Generate a questionnaire to gather additional context for accurate cost estimation.\n\n"
+        "## WSRG Taxonomy of Services\n"
+        f"{json.dumps(taxonomy, indent=2)}\n\n"
+        "## Instructions\n"
+        "1. Identify every visible defect. Do not skip items.\n"
+        "2. Map each defect precisely to a taxonomy entry.\n"
+        "3. Estimate severity as Low, Medium, High, or Critical.\n"
+        "4. Estimate quantities where visible (e.g. '~15 sqm'). Mark 'Unknown' if not determinable.\n"
+        "5. The questionnaire MUST start with these exact 3 fixed items in this exact order:\n"
+        '   {"id": "q_building_age", "question": "How old is the building (approximate years)?", "type": "number", "options": null}\n'
+        '   {"id": "q_storeys", "question": "How many storeys does the building have?", "type": "number", "options": null}\n'
+        '   {"id": "q_affected_area", "question": "What is the approximate total affected area (sqm)?", "type": "number", "options": null}\n'
+        "6. After those 3, add 3–5 targeted follow-up questions based specifically on your findings. Cap total questionnaire at 8 items.\n"
+        "7. Return ONLY valid JSON. No markdown, no preamble."
+    )
+
+    pdf_context = (
+        f"\n\nSCOPE OF WORK DOCUMENT (cross-reference with visual findings):\n{pdf_scope_summary}"
+        if pdf_scope_summary
+        else ""
+    )
+
+    user_text = (
+        f"Building Type: {building_type}\n"
+        f"Estimator Notes: {user_question}"
+        f"{pdf_context}\n\n"
+        "Analyse the site photos and return JSON matching this structure exactly:\n"
+        '{"findings": [{"defect": "", "taxonomy_match": "", "severity": "", "location": "", "estimated_qty": null, "notes": null}], '
+        '"pdf_scope_summary": null, '
+        '"questionnaire": [{"id": "", "question": "", "type": "", "options": null}]}'
+    )
+
+    user_content: List[dict] = [
+        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}
+        for b64 in image_b64_list
+    ]
+    user_content.append({"type": "text", "text": user_text})
+
+    try:
+        async with httpx.AsyncClient() as http_client:
+            response = await http_client.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "anthropic/claude-sonnet-4-6",
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_content},
+                    ],
+                    "response_format": {"type": "json_object"},
+                },
+                timeout=90.0,
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(
+            status_code=504,
+            detail="Analysis timed out. Try uploading fewer or smaller images.",
+        )
+
+    if response.status_code == 429:
+        raise HTTPException(status_code=502, detail="Service is busy. Please wait 30 seconds and try again.")
+    if response.status_code >= 500:
+        raise HTTPException(status_code=502, detail="AI service is temporarily unavailable.")
+    if response.status_code != 200:
+        logger.error(f"LLM API error: {response.status_code} - {response.text}")
+        raise HTTPException(status_code=502, detail="AI service is temporarily unavailable.")
+
+    raw_content = response.json()["choices"][0]["message"]["content"]
+    clean_content = clean_json_content(raw_content)
+
+    try:
+        data = json.loads(clean_content)
+        return IntakeResponse(**data)
+    except (json.JSONDecodeError, ValueError) as e:
+        logger.error(f"Failed to parse intake JSON: {e}. Raw: {raw_content}")
+        raise HTTPException(
+            status_code=500,
+            detail="Analysis failed to return structured data. Try again or reduce the number of images.",
+        )
+
+
 @app.get("/")
 async def root():
     return {"message": "WSRG AI Estimating Assistant API is running"}
