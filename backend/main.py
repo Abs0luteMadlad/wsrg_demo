@@ -32,10 +32,13 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="WSRG AI Estimating Assistant API")
 
-# Configure CORS - In production this should be restricted
+# Configure CORS — set ALLOWED_ORIGINS env var in production (comma-separated)
+_origins = os.getenv("ALLOWED_ORIGINS", "*")
+ALLOWED_ORIGINS = ["*"] if _origins == "*" else [o.strip() for o in _origins.split(",")]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -113,6 +116,20 @@ def clean_json_content(content: str) -> str:
     if content.endswith("```"):
         content = content[:-3]
     return content.strip()
+
+def repair_json(content: str) -> str:
+    """Fixes common LLM JSON defects: trailing commas and thousands-separator commas in numbers."""
+    import re
+    # Remove trailing commas before ] or }
+    content = re.sub(r",(\s*[}\]])", r"\1", content)
+    # Remove thousands-separator commas from number literals (e.g. 319,790.0 → 319790.0).
+    # Apply in a loop to handle multi-group separators like 1,234,567.
+    while True:
+        fixed = re.sub(r'(\d),(\d{3})(?!\d)', r"\1\2", content)
+        if fixed == content:
+            break
+        content = fixed
+    return content
 
 def load_grounding_data():
     """Loads rates and taxonomy for prompt grounding."""
@@ -336,9 +353,20 @@ async def intake(
 
     try:
         data = json.loads(clean_content)
+    except json.JSONDecodeError:
+        try:
+            data = json.loads(repair_json(clean_content))
+            logger.warning("Intake JSON required trailing-comma repair.")
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse intake JSON: {e}. Raw: {raw_content}")
+            raise HTTPException(
+                status_code=500,
+                detail="Analysis failed to return structured data. Try again or reduce the number of images.",
+            )
+    try:
         return IntakeResponse(**data)
-    except (json.JSONDecodeError, ValueError) as e:
-        logger.error(f"Failed to parse intake JSON: {e}. Raw: {raw_content}")
+    except ValueError as e:
+        logger.error(f"Intake JSON schema mismatch: {e}. Data: {data}")
         raise HTTPException(
             status_code=500,
             detail="Analysis failed to return structured data. Try again or reduce the number of images.",
@@ -453,9 +481,20 @@ async def visual_estimate(request: VisualEstimateRequest):
 
     try:
         estimate_data = json.loads(clean_content)
+    except json.JSONDecodeError:
+        try:
+            estimate_data = json.loads(repair_json(clean_content))
+            logger.warning("Visual estimate JSON required trailing-comma repair.")
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse visual estimate JSON: {e}. Raw: {raw_content}")
+            raise HTTPException(
+                status_code=500,
+                detail="Estimate generation failed. Please go back and try again.",
+            )
+    try:
         return EstimateResponse(**estimate_data)
-    except (json.JSONDecodeError, ValueError) as e:
-        logger.error(f"Failed to parse visual estimate JSON: {e}. Raw: {raw_content}")
+    except ValueError as e:
+        logger.error(f"Visual estimate JSON schema mismatch: {e}. Data: {estimate_data}")
         raise HTTPException(
             status_code=500,
             detail="Estimate generation failed. Please go back and try again.",
@@ -583,10 +622,18 @@ async def create_estimate(file: UploadFile = File(...)):
             
             try:
                 estimate_data = json.loads(clean_content)
+            except json.JSONDecodeError:
+                try:
+                    estimate_data = json.loads(repair_json(clean_content))
+                    logger.warning("JSON required trailing-comma repair before parsing.")
+                except json.JSONDecodeError as e:
+                    logger.error(f"Failed to parse LLM JSON: {e}. Raw content: {raw_content}")
+                    raise HTTPException(status_code=500, detail="Failed to parse structured data from LLM.")
+            try:
                 # Basic validation that it matches our model
                 return EstimateResponse(**estimate_data)
-            except (json.JSONDecodeError, ValueError) as e:
-                logger.error(f"Failed to parse LLM JSON: {e}. Raw content: {raw_content}")
+            except ValueError as e:
+                logger.error(f"LLM JSON schema mismatch: {e}. Data: {estimate_data}")
                 raise HTTPException(status_code=500, detail="Failed to parse structured data from LLM.")
 
     except HTTPException:
